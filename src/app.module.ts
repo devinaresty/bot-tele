@@ -5,6 +5,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { CustomerModule } from './customer/customer.module';
 import { OrderModule } from './order/order.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { TelegramModule } from './telegram/telegram.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { PrismaModule } from './prisma/prisma.module';
     CatalogModule,
     CustomerModule,
     OrderModule,
+    TelegramModule,
   ],
   controllers: [AppController],
 })
