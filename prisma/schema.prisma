@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum OnboardingStep {
+  AWAITING_PHONE
+  AWAITING_EMAIL
+  COMPLETED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  DEPOSIT
+  QRIS
+}
+
+enum DepositStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum BotFlow {
+  IDLE
+  AWAITING_PHONE
+  AWAITING_EMAIL
+  BROWSING_CATALOG
+  CONFIRMING_ORDER
+  SELECTING_PAYMENT
+  AWAITING_QRIS_PAYMENT
+  DEPOSIT_SELECT_AMOUNT
+  AWAITING_DEPOSIT_PAYMENT
+  PRIVATE_MESSAGE
+}
+
+model Customer {
+  id             String         @id @default(cuid())
+  telegramId     BigInt         @unique
+  username       String?
+  firstName      String?
+  lastName       String?
+  phone          String?
+  email          String?
+  isRegistered   Boolean        @default(false)
+  onboardingStep OnboardingStep @default(AWAITING_PHONE)
+  depositBalance Int            @default(0)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  orders   Order[]
+  deposits Deposit[]
+  session  BotSession?
+}
+
+model CatalogItem {
+  id            String   @id @default(cuid())
+  catalogNumber Int      @unique
+  name          String
+  category      String
+  description   String?
+  price         Int
+  stock         Int      @default(0)
+  tags          String[] @default([])
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id            String        @id @default(cuid())
+  orderCode     String        @unique
+  customerId    String
+  status        OrderStatus   @default(PENDING_PAYMENT)
+  paymentMethod PaymentMethod
+  totalAmount   Int
+  deliveryNote  String?
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  customer Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items    OrderItem[]
+}
+
+model OrderItem {
+  id            String @id @default(cuid())
+  orderId       String
+  catalogItemId String
+  productName   String
+  unitPrice     Int
+  quantity      Int
+  subtotal      Int
+
+  order       Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  catalogItem CatalogItem @relation(fields: [catalogItemId], references: [id])
+}
+
+model Deposit {
+  id          String        @id @default(cuid())
+  depositCode String        @unique
+  customerId  String
+  amount      Int
+  method      String        @default("QRIS")
+  status      DepositStatus @default(PENDING)
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model BotSession {
+  id                String   @id @default(cuid())
+  customerId        String   @unique
+  currentFlow       BotFlow  @default(IDLE)
+  catalogPage       Int      @default(1)
+  draftItemId       String?
+  draftQuantity     Int      @default(1)
+  activeOrderId     String?
+  activeDepositId   String?
+  lastInteractionId String?
+  updatedAt         DateTime @updatedAt
+
+  customer Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  sessionId String
+  role      String
+  content   String
+  createdAt DateTime @default(now())
+
+  session BotSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model ProcessedTelegramUpdate {
+  updateId  BigInt   @id
+  createdAt DateTime @default(now())
+}
